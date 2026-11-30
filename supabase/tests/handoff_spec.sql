@@ -197,6 +197,26 @@ do $$ begin
     'the show editor confirms the finding for this brief');
 end $$;
 
+-- Free search allowances (Brave monthly, Google daily) -----------------------
+do $$ begin
+  perform pg_temp.ok(public.claim_search_quota('brave', '2099-01', 2, '2099-02-01') and public.claim_search_quota('brave', '2099-01', 2, '2099-02-01'),
+    'searches are claimed within the free allowance');
+  perform pg_temp.ok(not public.claim_search_quota('brave', '2099-01', 2, '2099-02-01'), 'the cap stops searches before paid usage');
+  perform public.claim_search_quota('google', '2099-01-01', 100, '2099-01-02');
+  perform public.mark_search_quota_exhausted('google', '2099-01-01', 'Google reports the daily quota is used up');
+  perform pg_temp.ok(not public.claim_search_quota('google', '2099-01-01', 100, '2099-01-02'),
+    'a provider-reported quota closes the period');
+  perform pg_temp.ok((select used from search_quota_usage where provider = 'google' and period = '2099-01-01') = 0,
+    'the refused call is not counted');
+  perform pg_temp.ok(pg_temp.fails_as('00000000-0000-0000-0000-00000000000b',
+    $q$select public.claim_search_quota('brave', '2099-01', 1000000, '2099-02-01')$q$), 'users cannot claim or raise search allowances');
+  perform pg_temp.ok(pg_temp.count_as('00000000-0000-0000-0000-00000000000b',
+    $q$select * from public.web_search_status() where exhausted$q$) = 2, 'members see which allowances are used up');
+  perform pg_temp.ok(pg_temp.count_as('00000000-0000-0000-0000-00000000000b', 'select * from search_quota_usage') = 0,
+    'the usage table itself is not readable by users');
+  delete from search_quota_usage where period like '2099%';
+end $$;
+
 -- Clips ---------------------------------------------------------------------
 do $$
 declare c uuid;

@@ -131,6 +131,10 @@ build command `npm run build`, output directory `dist`. SPA routing is configure
 Then in Supabase **Authentication → URL Configuration**, set the Site URL to the deployed address so
 confirmation emails link back to the app.
 
+### Web search (optional)
+
+The External research panel runs on free search allowances (Brave, then Google), capped so nothing is billed. Setup and limits: [docs/WEB-SEARCH.md](docs/WEB-SEARCH.md).
+
 ### YouTube (optional)
 
 Paste a YouTube link in Add source to fill in the video's details; connect your channels to import their captions automatically. Setup: [docs/YOUTUBE.md](docs/YOUTUBE.md).
@@ -146,8 +150,8 @@ Paste a YouTube link in Add source to fill in the video's details; connect your 
 ## Tests
 
 ```bash
-supabase/tests/run.sh              # 152 database checks on a throwaway PostgreSQL 16
-cd worker && npm test              # 96 tests: validation, parsing, captions, promises, map, YouTube, modules
+supabase/tests/run.sh              # 159 database checks on a throwaway PostgreSQL 16
+cd worker && npm test              # 107 tests: validation, parsing, captions, promises, search quotas, map, YouTube, modules
 cd web && npm run build            # typecheck + production build
 ```
 

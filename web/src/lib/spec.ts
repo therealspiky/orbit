@@ -37,7 +37,21 @@ export interface Finding {
   id: string; query_id: string; url: string; publisher: string; title: string; published_on: string | null; retrieved_at: string;
   excerpt: string; label: string; status: 'retrieved' | 'confirmed_for_use' | 'rejected'; used_on_brief_id: string | null;
 }
-export interface ResearchQuery { id: string; query_text: string; status: 'queued' | 'done' | 'failed'; error: string | null; provider: string | null; created_at: string; brief_id: string | null }
+export interface ResearchQuery {
+  id: string; query_text: string; status: 'queued' | 'done' | 'failed' | 'quota_exhausted'; error: string | null; notice: string | null;
+  provider: string | null; created_at: string; brief_id: string | null;
+}
+export interface SearchAllowance { provider: string; period: string; quota_limit: number; used: number; remaining: number; resets_at: string; exhausted: boolean }
+
+const PROVIDER_LABEL: Record<string, string> = { brave: 'Brave', google: 'Google', tavily: 'Tavily' };
+/** Free web search left on this instance, per provider (empty until the first search of a period). */
+export function useSearchAllowance() {
+  return useQuery({
+    queryKey: ['search-allowance'], staleTime: 30_000,
+    queryFn: async () => (check(await supabase.rpc('web_search_status')) as SearchAllowance[])
+      .map((a) => ({ ...a, label: PROVIDER_LABEL[a.provider] ?? a.provider })),
+  });
+}
 export interface Contribution { id: string; object_id: string; user_id: string | null; person_id: string | null; role: string; note: string | null; locked_at: string | null }
 export interface Metric {
   id: string; episode_id: string; person_id: string | null; metric_type: 'airtime_ms' | 'reach' | 'engagement' | 'revenue';
