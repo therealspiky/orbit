@@ -45,7 +45,7 @@ matching, review gates) were real. Quality of real model briefs therefore still 
 | US-041 recall flags | Built after each transcript (post-show), not live during a broadcast. "Possible tension" flags need a model key and two validated citations. |
 | US-042 topic recall | Built with Postgres full-text search, tenant filter inside the query (G7). **Embeddings (semantic search) are not built**, so recall matches words, not meaning. |
 | US-043 promise tracker | Built: candidates from analysis with suggested due date, producer confirms, nudges before and after due, resolution needs evidence. |
-| US-044 web research | Built behind a search provider (Brave or Tavily) on the worker. **Not run against a live search API yet** (no key in this environment). Findings carry a fixed external label and need an editor to confirm before use. |
+| US-044 web research | Built on free allowances: Brave first, Google Programmable Search as fallback, each capped below paid usage, with a clear notice when both are used up (docs/WEB-SEARCH.md). **Not run against a live search API yet** (no key in this environment). Findings carry a fixed external label and need an editor to confirm before use. Google's API shuts down on 1 Jan 2027. |
 | US-050 credit ledger | Built: credits written from workflow actions, editable before export, locked after. |
 | US-051 people metrics | Built: airtime computed from mapped speakers, other figures need an evidence link, owner approval, equal split across credited presenters and producers when not attributed to one person. Only approved figures show. |
 | US-060 audit log | Built; audit and approval records are immutable. |
@@ -79,7 +79,7 @@ matching, review gates) were real. Quality of real model briefs therefore still 
 
 ## Before the pilot
 
-1. Add `ANTHROPIC_API_KEY` (and optionally `SEARCH_API_KEY`, `DEEPGRAM_API_KEY`) to the worker and rerun
+1. Add `ANTHROPIC_API_KEY` (and optionally `BRAVE_SEARCH_API_KEY`, Google search keys, `DEEPGRAM_API_KEY`) to the worker and rerun
    `worker/scripts/demo-run.ts` on a real hour of Joy Prime or Hitz FM.
 2. Have editors score 10 real briefs and 20 citations (AT03 to AT05).
 3. Apply migrations 10 to 14 to the hosted project and run `supabase/tests/run.sh` there.

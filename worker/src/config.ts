@@ -22,9 +22,8 @@ export interface Config {
   /** Local faster-whisper (TRANSCRIBE_PROVIDER=local): CTranslate2 model folder and Python with faster-whisper. */
   whisperModelDir?: string;
   whisperPython: string;
-  /** Web search for the research layer (optional). */
-  searchProvider?: 'brave' | 'tavily';
-  searchApiKey?: string;
+  /** Web search for the research layer (optional): providers tried in order, each within its free allowance. */
+  search: SearchSettings;
   analysisModel: string;
   briefModel: string;
   workerId: string;
@@ -34,6 +33,41 @@ export interface Config {
   googleClientId?: string;
   googleClientSecret?: string;
   youtubeApiKey?: string;
+}
+
+export type SearchProviderName = 'brave' | 'google' | 'tavily';
+export interface SearchSettings {
+  order: SearchProviderName[];
+  braveKey?: string;
+  /** Searches per calendar month (UTC). Brave's $5 monthly credit covers about 1,000. */
+  braveMonthlyLimit: number;
+  googleKey?: string;
+  /** Programmable Search Engine ID ("cx"). */
+  googleCx?: string;
+  /** Searches per day (resets at midnight Pacific time). Google's free quota is 100. */
+  googleDailyLimit: number;
+  tavilyKey?: string;
+  tavilyMonthlyLimit: number;
+}
+
+function searchSettings(): SearchSettings {
+  const env = process.env;
+  // Older single-provider settings still work.
+  const legacy = env.SEARCH_PROVIDER === 'tavily' ? 'tavily' : env.SEARCH_PROVIDER === 'brave' || env.SEARCH_API_KEY ? 'brave' : null;
+  const order = (env.SEARCH_PROVIDERS ?? (legacy ?? 'brave,google'))
+    .split(',').map((x) => x.trim().toLowerCase())
+    .filter((x): x is SearchProviderName => x === 'brave' || x === 'google' || x === 'tavily');
+  const num = (v: string | undefined, d: number) => (v && Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.floor(Number(v)) : d);
+  return {
+    order: [...new Set(order)],
+    braveKey: env.BRAVE_SEARCH_API_KEY || (legacy === 'brave' ? env.SEARCH_API_KEY : undefined) || undefined,
+    braveMonthlyLimit: num(env.BRAVE_MONTHLY_LIMIT, 1000),
+    googleKey: env.GOOGLE_SEARCH_API_KEY || undefined,
+    googleCx: env.GOOGLE_SEARCH_ENGINE_ID || undefined,
+    googleDailyLimit: num(env.GOOGLE_DAILY_LIMIT, 100),
+    tavilyKey: env.TAVILY_API_KEY || (legacy === 'tavily' ? env.SEARCH_API_KEY : undefined) || undefined,
+    tavilyMonthlyLimit: num(env.TAVILY_MONTHLY_LIMIT, 1000),
+  };
 }
 
 /** Loads worker/.env if present (real environment variables take precedence). */
@@ -64,8 +98,7 @@ export function loadConfig(): Config {
     deepgramModel: process.env.DEEPGRAM_MODEL ?? 'nova-3',
     whisperModelDir: process.env.WHISPER_MODEL_DIR || undefined,
     whisperPython: process.env.WHISPER_PYTHON ?? 'python3',
-    searchProvider: (process.env.SEARCH_PROVIDER as 'brave' | 'tavily' | undefined) || undefined,
-    searchApiKey: process.env.SEARCH_API_KEY || undefined,
+    search: searchSettings(),
     analysisModel: process.env.ANALYSIS_MODEL ?? 'claude-haiku-5-5',
     briefModel: process.env.BRIEF_MODEL ?? 'claude-sonnet-5-5',
     workerId: process.env.WORKER_ID ?? `${hostname()}-${process.pid}`,

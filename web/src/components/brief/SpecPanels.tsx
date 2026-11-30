@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { clock } from '../../lib/format';
 import { useOrg, usePeople } from '../../lib/org';
 import {
-  FLAG_LABEL, PROMISE_LABEL, signedDownload, useSignedUrl, usePeopleDirectory,
+  FLAG_LABEL, PROMISE_LABEL, signedDownload, useSignedUrl, usePeopleDirectory, useSearchAllowance,
   type Clip, type Contribution, type Finding, type Promise_, type RecallFlag, type RecallHit, type ResearchQuery,
 } from '../../lib/spec';
 import { check, supabase } from '../../lib/supabase';
@@ -222,9 +222,11 @@ export function ExternalPanel({ brief, canWork, canEditorial }: { brief: Brief; 
     enabled: !!queries.data?.length,
     queryFn: async () => check(await supabase.from('external_findings').select('*').in('query_id', queries.data!.map((x) => x.id)).order('retrieved_at', { ascending: false })) as Finding[],
   });
+  const allowance = useSearchAllowance();
+  const allSpent = !!allowance.data?.length && allowance.data.every((a) => a.exhausted);
   const run = useMutation({
     mutationFn: async () => check(await supabase.rpc('request_web_research', { p_org: org!.id, p_query: q, p_context_type: 'brief', p_context_id: brief.id })),
-    onSuccess: () => { setQ(''); void queries.refetch(); },
+    onSuccess: () => { setQ(''); void queries.refetch(); void allowance.refetch(); },
   });
   const review = useMutation({
     mutationFn: async (a: { id: string; decision: 'confirmed_for_use' | 'rejected' }) =>
@@ -240,9 +242,18 @@ export function ExternalPanel({ brief, canWork, canEditorial }: { brief: Brief; 
           <button className="btn btn-quiet" disabled={run.isPending}><Search size={14} aria-hidden /> Find external context</button>
         </form>
       )}
+      {!!allowance.data?.length && (
+        <p className={`text-[13px] ${allSpent ? 'bg-signal-soft rounded-md px-3 py-2' : 'text-ink-faint'}`} role={allSpent ? 'status' : undefined}>
+          {allSpent ? 'The free web search allowance is used up for now. ' : 'Free web searches left: '}
+          {allowance.data.map((a) => `${a.label} ${a.exhausted ? `back ${new Date(a.resets_at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : `${a.remaining} of ${a.quota_limit}${a.period.length > 7 ? ' today' : ' this month'}`}`).join(' · ')}
+          {allSpent && '. New searches will not run until then; archive recall still works.'}
+        </p>
+      )}
       <ErrorNote error={run.error ?? review.error} />
-      {(queries.data ?? []).filter((x) => x.status !== 'done').map((x) => (
-        <p key={x.id} className="text-sm text-ink-soft">“{x.query_text}”: {x.status === 'queued' ? 'searching…' : `failed — ${x.error ?? 'see job'}`}</p>
+      {(queries.data ?? []).filter((x) => x.status !== 'done' || x.notice).slice(0, 5).map((x) => (
+        <p key={x.id} className={`text-sm ${x.status === 'quota_exhausted' ? 'bg-signal-soft rounded-md px-3 py-2' : 'text-ink-soft'}`}>
+          “{x.query_text}”: {x.status === 'queued' ? 'searching…' : x.status === 'quota_exhausted' ? x.error : x.status === 'failed' ? `failed — ${x.error ?? 'see job'}` : x.notice}
+        </p>
       ))}
       <ul className="space-y-3">
         {(findings.data ?? []).map((f) => (

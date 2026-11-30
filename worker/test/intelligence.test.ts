@@ -79,6 +79,6 @@ describe('web findings', () => {
                      update: () => ({ eq: async () => ({ error: null }) }) }),
     };
     await expect(runWebResearch({ id: 'j', org_id: 'o', kind: 'web_research', payload: { query_id: 'q' }, attempts: 1, max_attempts: 3, created_by: null },
-      { db, cfg: {} as any, provider: null })).rejects.toThrow(/not configured/);
+      { db, cfg: {} as any, providers: [] })).rejects.toThrow(/not configured/);
   });
 });
