@@ -1,3 +1,4 @@
+import { strToU8, zipSync } from 'fflate';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { Download, Lock, Unlock } from 'lucide-react';
@@ -11,6 +12,7 @@ import {
 } from '../components/brief/Sections';
 import { BriefBadge, ErrorNote, Spinner } from '../components/ui';
 import { Slot } from '../modules/runtime';
+import { quoteCardSvg, thumbnailSvg } from '../lib/socialArtwork';
 import { briefToMarkdown, download, packageToMarkdown, type ExportPackage } from '../lib/exportBrief';
 import { ago } from '../lib/format';
 import { useOrg, usePeople } from '../lib/org';
@@ -147,13 +149,29 @@ export function BriefWorkspace() {
   const openBlocking = (tasks.data ?? []).filter((t) => t.blocking && t.status !== 'done').length;
 
   function exportPackage(pkg: Record<string, unknown>) {
-    download(`${current!.content.title.replace(/[^\w]+/g, '-').slice(0, 60)}-v${current!.version}-package.md`,
-      packageToMarkdown(briefMd(), pkg as unknown as ExportPackage));
-    download(`brief-${b!.id}-v${current!.version}-manifest.json`, JSON.stringify(pkg, null, 2), 'application/json');
+    const approved=pkg as unknown as ExportPackage;
+    if (approved.version_id !== current!.id || dirty) return; // do not output unapproved edits or a stale version
+    const brand=approved.brand_name??brandName(b!.brand_id),show=approved.show_name??showName(b!.show_id);
+    const files: Record<string, Uint8Array> = {
+      'approved-brief.md':strToU8(packageToMarkdown(briefMd(true), approved)),
+      'manifest.json':strToU8(JSON.stringify(pkg,null,2)),
+    };
+    const omitted: string[]=[];
+    for(const [i,card] of (approved.quote_cards??[]).entries()) {
+      try { files[`quote-card-${i+1}.svg`]=strToU8(quoteCardSvg(card,brand,show)); } catch { omitted.push(`Quote card ${i+1}: text did not fit; exact quote retained in manifest.`); }
+    }
+    for(const [i,head] of (approved.thumbnail_titles??[]).entries()) {
+      try { files[`thumbnail-${i+1}.svg`]=strToU8(thumbnailSvg(head.headline,brand,show)); } catch { omitted.push(`Thumbnail ${i+1}: text did not fit; approved headline retained in manifest.`); }
+    }
+    files['READ-ME.txt']=strToU8(['Approved editorial copy and text-only SVG artwork. No media is posted automatically.','Rendered clip files listed in manifest remain available in the private Clips studio; this ZIP contains the copy and artwork only.','Check placement, permissions and attribution before external publication.',...omitted].join('\n'));
+    const zip=zipSync(files);
+    const url=URL.createObjectURL(new Blob([zip.slice().buffer],{type:'application/zip'}));
+    const a=document.createElement('a');a.href=url;a.download=`brief-${b!.id}-v${current!.version}-approved.zip`;a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  function briefMd() {
+  function briefMd(approvedOnly=false) {
     return briefToMarkdown({
-      brief: b!, version: { ...current!, content: draft! }, evidence: evidence.data ?? [], decisions: decisions.data ?? [],
+      brief: b!, version: { ...current!, content: approvedOnly ? current!.content : draft! }, evidence: evidence.data ?? [], decisions: decisions.data ?? [],
       tasks: tasks.data ?? [], showName: showName(b!.show_id), brandName: brandName(b!.brand_id),
       sourceTitle: source.data?.title ?? null, person,
     });
@@ -205,8 +223,8 @@ export function BriefWorkspace() {
               }}>Reject</button>
             )}
             {closed && canWork && b.status !== 'archived' && <button className="btn btn-quiet" onClick={() => setStatus.mutate({ status: 'drafted', reason: 'Reopened' })}>Reopen</button>}
-            <button className="btn btn-quiet" onClick={exportMd}><Download size={14} aria-hidden /> Export</button>
-            <button className="btn btn-quiet" onClick={exportJson}>JSON</button>
+            <button className="btn btn-quiet" onClick={exportMd}><Download size={14} aria-hidden /> Internal draft</button>
+            <button className="btn btn-quiet" onClick={exportJson}>Internal JSON</button>
           </div>
         </div>
         {b.evidence_changed_at && (
@@ -265,7 +283,7 @@ export function BriefWorkspace() {
           {tab === 'external' && <ExternalPanel brief={b} canWork={canWork} canEditorial={canEditorial} />}
           {tab === 'credits' && (
             <CreditsExportPanel brief={b} canWork={canWork} canEditorial={canEditorial}
-              canOwner={can(['org_admin', 'brand_editor'], b.brand_id, null)} onChanged={refreshAll} exportCopy={exportPackage} />
+              canOwner={can(['org_admin', 'brand_editor'], b.brand_id, null)} dirty={dirty} onChanged={refreshAll} exportCopy={exportPackage} />
           )}
           {tab === 'versions' && <VersionsPanel versions={versions.data ?? []} />}
           {tab === 'discussion' && <DiscussionPanel briefId={b.id} orgId={org!.id} userId={userId!} comments={comments.data ?? []} canComment={canReview || canWork} onChanged={() => void comments.refetch()} />}

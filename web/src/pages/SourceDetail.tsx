@@ -3,12 +3,14 @@ import { Link, useParams } from '@tanstack/react-router';
 import { Pencil, Play } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { BriefBadge, Empty, ErrorNote, PageHeader, Progress, SourceBadge, Spinner } from '../components/ui';
+import { uploadSource } from '../lib/uploadSource';
 import { safeName, sha256 } from '../lib/checksum';
 import { ago, bytes, clock, LANGUAGE_LABEL } from '../lib/format';
 import { useOrg } from '../lib/org';
 import { check, supabase } from '../lib/supabase';
 import { WORK_ROLES, type Brief, type Job, type Segment, type Source } from '../lib/types';
 import { Slot, useModules } from '../modules/runtime';
+import { IndexSourceButton } from '../components/SemanticRecall';
 import { SourceIntelligence, SpeakerMap } from '../components/SourceIntel';
 
 interface Analysis {
@@ -106,7 +108,7 @@ export function SourceDetailPage() {
             </div>
           )}
           {failedJob && <ErrorNote error={`${failedJob.kind === 'transcribe' ? 'Processing' : 'Job'} failed: ${failedJob.error ?? failedJob.message}`} />}
-          {!s.storage_path && canEdit && <RetryUpload source={s} onDone={() => { void source.refetch(); void jobs.refetch(); }} />}
+          {!s.storage_path && canEdit && jobs.isSuccess && !activeJob && <RetryUpload source={s} onDone={() => { void source.refetch(); void jobs.refetch(); }} />}
 
           {s.kind === 'recording' && mediaUrl.data && (
             <div className="panel p-3">
@@ -142,6 +144,7 @@ export function SourceDetailPage() {
               </ol>
             </details>
           )}
+          {canEdit && ['ready','needs_attention'].includes(s.status) && <IndexSourceButton key={s.id} sourceId={s.id}/>}
           <SourceIntelligence source={s} canEdit={canEdit} />
 
           {['queued', 'processing'].includes(s.status) && !segments.data && (
@@ -342,6 +345,7 @@ function SourceFacts({ source, canEdit, onSaved }: { source: Source; canEdit: bo
 function RetryUpload({ source, onDone }: { source: Source; onDone: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [pasted, setPasted] = useState('');
+  const [progress,setProgress]=useState<number|null>(null);
   const textSource = source.kind !== 'recording';
   const waiting = source.status === 'needs_attention' || source.status === 'failed';
   const upload = useMutation({
@@ -349,15 +353,14 @@ function RetryUpload({ source, onDone }: { source: Source; onDone: () => void })
       const blob: Blob = file ?? new Blob([pasted], { type: 'text/plain' });
       if (!blob.size) throw new Error('Choose a file or paste the text first');
       const checksum = await sha256(blob);
-      const path = `${source.org_id}/${source.id}/${file ? safeName(file.name) : 'transcript.txt'}`;
-      const up = await supabase.storage.from('media').upload(path, blob, { contentType: blob.type || 'application/octet-stream', upsert: false });
-      if (up.error) throw new Error(up.error.message);
+      const path = `${source.org_id}/${source.id}/${file ? safeName(file.name) : `${source.kind}.txt`}`;
+      await uploadSource(blob,path,checksum,(done,total)=>setProgress(Math.round(done*100/total)));
       check(await supabase.rpc('attach_source_upload', { p_source: source.id, p_path: path, p_checksum: checksum, p_size: blob.size, p_mime: blob.type || null }));
       check(await supabase.rpc('enqueue_job', { p_org: source.org_id, p_kind: 'transcribe', p_payload: { source_id: source.id }, p_idempotency_key: `transcribe:${source.id}:${checksum.slice(0, 12)}` }));
     },
     onSuccess: onDone,
   });
-  if (source.status === 'queued' || source.status === 'processing') return null;
+  if (source.status === 'processing') return null;
   return (
     <div className="panel p-4 bg-signal-soft space-y-3">
       <div>
@@ -375,8 +378,9 @@ function RetryUpload({ source, onDone }: { source: Source; onDone: () => void })
           value={pasted} onChange={(e) => setPasted(e.target.value)} />
       )}
       <button className="btn btn-primary" disabled={(!file && !pasted.trim()) || upload.isPending} onClick={() => upload.mutate()}>
-        {textSource ? 'Add transcript' : 'Upload'}
+        {textSource ? 'Add transcript' : 'Upload / resume'}
       </button>
+      {upload.isPending&&progress!==null&&<p className="text-sm" role="status">Uploaded {progress}%</p>}
       <ErrorNote error={upload.error} />
     </div>
   );

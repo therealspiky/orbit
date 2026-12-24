@@ -1,6 +1,6 @@
 # Orb.IT by ctrl.IT
 
-An editorial operating system for media organisations. A producer brings in a programme recording,
+An editorial operating system for media organisations. Before the show, a producer scopes an episode, finds guests and earlier material, links archive references and gathers public research. After the show, a producer brings in a programme recording,
 checks the transcript, and Orb.IT writes a complete opportunity brief for each show that can use it:
 angle, fit with the show's approved profile, evidence that cites the exact passage, a timed rundown,
 guest perspectives, a social plan, tasks and review checks. Editors approve specific versions;
@@ -9,7 +9,7 @@ Orb.IT never publishes on its own.
 This repository is the **MVP of the 26 Nov 2026 handoff spec**: the day-one loop (upload, transcript with
 correction, cross-brand briefs, rendered captioned clips, review, owner approval, export) plus Archive Recall,
 the promise tracker, editor-gated web research, the credit ledger, evidence-backed scorecards and the
-editorial/commercial wall. See [docs/STATUS.md](docs/STATUS.md) for what is built, what was verified and
+editorial/commercial wall. See [the 24 December producer-first checkpoint](docs/FINISH-2026-12-24.md) and [docs/STATUS.md](docs/STATUS.md) for what is built, what was verified and
 what is still open.
 
 ```

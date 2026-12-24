@@ -35,7 +35,7 @@ export function HomePage() {
 
   return (
     <>
-      <PageHeader title={org!.name} lede="Sources come in, briefs go out, editors decide." />
+      <PageHeader title={org!.name} lede="Plan the show, find the evidence, produce the episode, and carry its stories across your brands." />
 
       {!setupDone && can(['org_admin', 'brand_editor', 'show_editor', 'producer']) && (
         <section className="panel p-5 mb-8 max-w-[720px]">
@@ -59,6 +59,7 @@ export function HomePage() {
         </p>
       )}
 
+      <section className="panel p-5 mb-6"><h2 className="font-semibold text-lg">Before the show</h2><p className="text-sm text-ink-soft mb-3">Scope an upcoming episode, search past interviews and public research, and reference the library before your team goes on air.</p><Link to="/planning" className="btn btn-primary">Plan an episode</Link></section>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
         <section className="min-w-0">
           <h2 className="text-lg font-semibold mb-3">Recent briefs</h2>

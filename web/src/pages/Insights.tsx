@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Bell, Calculator, Search } from 'lucide-react';
 import { useState } from 'react';
+import { SemanticRecallPanel } from '../components/SemanticRecall';
 import { Citation } from '../components/Citation';
 import { BriefBadge, Empty, ErrorNote, Field, PageHeader, Spinner } from '../components/ui';
 import { ago } from '../lib/format';
@@ -28,6 +29,7 @@ export function RecallPage() {
   return (
     <>
       <PageHeader title="Archive recall" lede="Find what was said on air, by topic or by person, across every brand you can see. Every result is a verbatim transcript passage with its time and a player." />
+      <SemanticRecallPanel />
       <form className="panel p-4 mb-6 grid gap-3 md:grid-cols-[2fr_1.2fr_1.2fr_1fr_1fr_auto] items-end" onSubmit={(e) => { e.preventDefault(); setRun({ ...form }); }}>
         <Field label="Topic or words"><input className="field-input" value={form.q} onChange={(e) => setForm({ ...form, q: e.target.value })} placeholder="e.g. galamsey, fuel prices" /></Field>
         <Field label="Person">
@@ -108,13 +110,15 @@ export function MetricsPage() {
   const epName = (id: string) => episodes.data?.find((e) => e.id === id)?.title ?? 'Episode';
   const pname = (id: string | null) => dir.data?.find((p) => p.id === id)?.display_name ?? 'Whole episode';
 
-  // Scorecard: approved figures per person, per metric type.
-  const byPerson = new Map<string, Map<string, { v: number; unit: string; currency: string | null; n: number }>>();
+  // Do not add unlike dimensions or present aggregated reach as unique people.
+  // Each approved observation remains inspectable below the scorecard.
+  const byPerson = new Map<string, Map<string, { v: number; unit: string; currency: string | null; platform: string|null; n: number;type:string }>>();
   for (const m of approved.data ?? []) {
     if (!m.person_id) continue;
     const row = byPerson.get(m.person_id) ?? new Map();
-    const cur = row.get(m.metric_type) ?? { v: 0, unit: m.unit, currency: m.currency, n: 0 };
-    cur.v += Number(m.attributed_value ?? 0); cur.n += 1; row.set(m.metric_type, cur); byPerson.set(m.person_id, row);
+    const k=JSON.stringify([m.metric_type,m.unit,m.currency,m.platform,m.definition]);
+    const cur = row.get(k) ?? { v: 0, unit: m.unit, currency: m.currency, platform:m.platform, n: 0,type:m.metric_type };
+    cur.v += Number(m.attributed_value ?? 0); cur.n += 1; row.set(k, cur); byPerson.set(m.person_id, row);
   }
   const staff = (dir.data ?? []).filter((p) => p.kind === 'staff');
   const types = ['airtime_ms', 'reach', 'engagement', 'revenue'];
@@ -133,8 +137,8 @@ export function MetricsPage() {
               <tr key={p.id} className="border-b border-line last:border-0">
                 <td className="px-4 py-2.5 font-semibold"><Link to="/people/$personId" params={{ personId: p.id }} className="hover:underline">{p.display_name}</Link></td>
                 {types.map((t) => {
-                  const c = byPerson.get(p.id)?.get(t);
-                  return <td key={t} className="px-4 py-2.5">{c ? <>{fmt(t, c.v, c.unit, c.currency)}<span className="block text-[12px] text-ink-faint">{c.n} approved figure{c.n > 1 ? 's' : ''}</span></> : <span className="text-ink-faint">No approved figure</span>}</td>;
+                  const cells=[...(byPerson.get(p.id)?.entries()??[])].filter(([,c])=>c.type===t);
+                  return <td key={t} className="px-4 py-2.5">{cells.length?cells.map(([k,c])=><div key={k} className="mb-2">{fmt(t,c.v,c.unit,c.currency)}<span className="block text-[12px] text-ink-faint">{c.platform||'Unspecified platform'} · {c.n} approved observation{c.n===1?'':'s'}{t==='reach'&&c.n>1?' (not unique audience)':''}</span></div>):<span className="text-ink-faint">No approved figure</span>}</td>;
                 })}
               </tr>
             )) : <tr><td className="px-4 py-4 text-ink-faint" colSpan={5}>Add presenters and producers as staff on the People page.</td></tr>}

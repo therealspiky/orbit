@@ -2,10 +2,11 @@ import { loadConfig } from './config.js';
 import { runAnalyse } from './jobs/analyse.js';
 import { runGenerateBriefs } from './jobs/generateBriefs.js';
 import { runRenderClip } from './jobs/renderClip.js';
+import { runSemantic } from './jobs/semanticRecall.js';
 import { runWebResearch } from './jobs/webResearch.js';
 import { runTranscribe } from './jobs/transcribe.js';
 import { makeDb, setSourceStatus } from './lib/db.js';
-import { AnthropicLlm } from './lib/llm.js';
+import { AnthropicLlm, OllamaLlm } from './lib/llm.js';
 import { INSTALLED_MODULES } from './modules/index.js';
 import { InstanceModules } from './modules/state.js';
 import type { ModuleContext } from './modules/types.js';
@@ -13,7 +14,7 @@ import { PermanentError, type JobRow } from './types.js';
 
 const cfg = loadConfig();
 const db = makeDb(cfg);
-const llm = new AnthropicLlm(cfg.anthropicKey, cfg.anthropicWorkspaceId);
+const llm = cfg.llmProvider==='ollama'?new OllamaLlm(cfg.ollamaUrl!,cfg.ollamaNumCtx!):new AnthropicLlm(cfg.anthropicKey, cfg.anthropicWorkspaceId);
 const modules = new InstanceModules(db, cfg, INSTALLED_MODULES);
 const ctx: ModuleContext = { db, cfg, llm, modules };
 let stopping = false;
@@ -33,6 +34,7 @@ async function execute(job: JobRow): Promise<Record<string, unknown>> {
     case 'analyse': return runAnalyse(job, { db, cfg, llm, modules });
     case 'generate_briefs': return runGenerateBriefs(job, { db, cfg, llm, modules });
     case 'render_clip': return runRenderClip(job, { db, cfg });
+    case 'semantic_index': case 'semantic_query': return runSemantic(job, db);
     case 'web_research': return runWebResearch(job, { db, cfg });
   }
   const owner = modules.ownerOf(job.kind);

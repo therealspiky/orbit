@@ -1,5 +1,5 @@
 import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router';
-import { BarChart3, Bell, BookOpenCheck, FileAudio, Handshake, Inbox, LayoutList, LogOut, Radio, Search, Settings2, Users } from 'lucide-react';
+import { BarChart3, Bell, BookOpenCheck, CalendarDays, FileAudio, Handshake, Inbox, LayoutList, LogOut, Radio, Search, Settings2, Users } from 'lucide-react';
 import { useNotifications } from '../pages/Insights';
 import { useOrg } from '../lib/org';
 import { configured, supabase } from '../lib/supabase';
@@ -7,6 +7,7 @@ import { Spinner } from './ui';
 
 const NAV = [
   { to: '/', label: 'Overview', icon: Radio, exact: true },
+  { to: '/planning', label: 'Episode planning', icon: CalendarDays },
   { to: '/sources', label: 'Sources', icon: FileAudio },
   { to: '/briefs', label: 'Briefs', icon: LayoutList },
   { to: '/reviews', label: 'Review inbox', icon: Inbox },
