@@ -1,5 +1,7 @@
 # Status against the handoff spec
 
+**24 December 2026 checkpoint:** see [producer-first completion status](FINISH-2026-12-24.md) for implemented planning, meaning search, approved artwork export, local AI and resumable upload additions. The original November verification below is historical and must not be interpreted as live deployment or a real model-quality pass.
+
 Measured against the *Orb.IT Product Handoff Specification* (26 November 2026), which supersedes the
 30 October requirements where they differ. "Built" means the code exists and has automated tests.
 "Verified end to end" means it ran in `worker/scripts/demo-run.ts` against a local Supabase stack on

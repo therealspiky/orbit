@@ -1,3 +1,4 @@
+import type { QuoteCard } from './socialArtwork';
 import { clock } from './format';
 import { STATUS_LABEL, type Brief, type BriefVersion, type Evidence, type ReviewDecision, type Task } from './types';
 
@@ -84,6 +85,7 @@ export function download(filename: string, text: string, type = 'text/markdown')
 /** Approved export package (export_brief_package): copy sheet with credits, clip manifest and labelled external sources. */
 export interface ExportPackage {
   brief_id: string; version_id: string; exported_at: string;
+  approved_content?: BriefVersion['content']; quote_cards?: QuoteCard[]; thumbnail_titles?: { headline: string }[]; brand_name?: string; show_name?: string;
   credits: { role: string; person: string }[];
   clips: { id: string; headline: string; aspect_ratio: string; video_path: string | null; srt_path: string | null; vtt_path: string | null;
     caption_text: string | null; caption_differs: boolean; music_flag: boolean; start_ms: number; end_ms: number }[];

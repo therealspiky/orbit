@@ -10,6 +10,7 @@ import { ShowProfilePage } from './pages/ShowProfile';
 import { SourceDetailPage } from './pages/SourceDetail';
 import { SourcesPage } from './pages/Sources';
 import { PeoplePage, PersonPage } from './pages/People';
+import { PlanningPage } from './pages/Planning';
 import { PromisesPage } from './pages/Promises';
 import { InventoryPage, MetricsPage, NotificationsPage, RecallPage } from './pages/Insights';
 import { INSTALLED_MODULES } from './modules/registry';
@@ -20,6 +21,7 @@ const onboarding = createRoute({ getParentRoute: () => root, path: '/onboarding'
 const app = createRoute({ getParentRoute: () => root, id: 'app', component: Layout });
 
 const home = createRoute({ getParentRoute: () => app, path: '/', component: HomePage });
+const planning = createRoute({ getParentRoute: () => app, path: '/planning', component: PlanningPage });
 const admin = createRoute({ getParentRoute: () => app, path: '/admin', component: AdminPage });
 const showProfile = createRoute({ getParentRoute: () => app, path: '/shows/$showId', component: ShowProfilePage });
 const sources = createRoute({ getParentRoute: () => app, path: '/sources', component: SourcesPage });
@@ -38,7 +40,7 @@ const notifications = createRoute({ getParentRoute: () => app, path: '/notificat
 const routeTree = root.addChildren([
   login, onboarding,
   app.addChildren([
-    home, admin, showProfile, sources, sourceDetail, briefs, brief, reviews, people, person, promises, recall, metrics, inventory, notifications,
+    home, planning, admin, showProfile, sources, sourceDetail, briefs, brief, reviews, people, person, promises, recall, metrics, inventory, notifications,
     // Installed modules add their own pages; they show a notice if the module is not licensed.
     ...INSTALLED_MODULES.flatMap((m) => m.routes?.(app) ?? []),
   ]),

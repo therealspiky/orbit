@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import { Empty, ErrorNote, Field, PageHeader, SourceBadge, Spinner } from '../components/ui';
+import { uploadSource } from '../lib/uploadSource';
 import { safeName, sha256 } from '../lib/checksum';
 import { ago, bytes, LANGUAGE_LABEL } from '../lib/format';
 import { useOrg } from '../lib/org';
@@ -69,15 +70,18 @@ function AddSource({ onDone }: { onDone: () => void }) {
   const navigate = useNavigate();
   const workBrands = brands.filter((b) => !b.archived_at && (can(WORK_ROLES, b.id) || shows.some((s) => s.brand_id === b.id && can(WORK_ROLES, b.id, s.id))));
   const [form, setForm] = useState({
-    kind: 'transcript' as SourceKind, brand_id: workBrands[0]?.id ?? '', show_id: '', title: '', programme_name: '',
+    kind: 'transcript' as SourceKind, brand_id: workBrands[0]?.id ?? '', show_id: '', episode_id: '', title: '', programme_name: '',
     origin_url: '', language: 'mixed', share_scope: 'brand', rights_status: 'unknown', rights_notes: '', author: '',
   });
   const [file, setFile] = useState<File | null>(null);
   const [pasted, setPasted] = useState('');
   const [step, setStep] = useState<string | null>(null);
+  const [pendingSource,setPendingSource]=useState<string|null>(null);
   const [duplicate, setDuplicate] = useState<Source | null>(null);
   const set = (k: keyof typeof form, v: string) => setForm({ ...form, [k]: v });
-  const brandShows = shows.filter((s) => s.brand_id === form.brand_id && !s.archived_at);
+  const brandShows = shows.filter((s) => s.brand_id === form.brand_id && !s.archived_at && can(WORK_ROLES,s.brand_id,s.id));
+  const episodes=useQuery({queryKey:['source-episodes',org?.id,form.show_id],enabled:!!form.show_id,
+    queryFn:async()=>check(await supabase.from('episodes').select('id,title,air_date,status').eq('org_id',org!.id).eq('show_id',form.show_id).neq('status','cancelled').order('air_date',{ascending:false})) as {id:string;title:string;air_date:string|null;status:string}[]});
   const { isEnabled } = useModules();
   const recordings = isEnabled('recording_transcription');
   // A module (for example YouTube) may recognise the link and fill in details or fetch the transcript itself.
@@ -108,17 +112,17 @@ function AddSource({ onDone }: { onDone: () => void }) {
       setStep('Creating source record');
       const fillTitle = !!link?.info.titleOptional && !form.title.trim();
       const src = check(await supabase.from('sources').insert({
-        org_id: org!.id, brand_id: form.brand_id, show_id: form.show_id || null, kind: form.kind, title: form.title.trim() || 'Untitled (filled in from link)',
+        org_id: org!.id, brand_id: form.brand_id, show_id: form.show_id || null, episode_id: form.episode_id || null, kind: form.kind, title: form.title.trim() || 'Untitled (filled in from link)',
         programme_name: form.programme_name || null, origin_url: form.origin_url || null, language: form.language,
         twi_beta: form.language === 'tw', share_scope: form.share_scope, rights_status: form.rights_status,
         rights_notes: form.rights_notes || null, author: form.author || null,
       }).select('*').single()) as Source;
 
+      setPendingSource(src.id);
       if (hasContent) {
         setStep(`Uploading ${bytes(blob.size)}`);
         const path = `${org!.id}/${src.id}/${filename}`;
-        const up = await supabase.storage.from('media').upload(path, blob, { contentType: blob.type || 'application/octet-stream', upsert: false });
-        if (up.error) throw new Error(`Upload failed: ${up.error.message}. The source was created; open it to retry the upload.`);
+        await uploadSource(blob,path,checksum,(done,total)=>setStep(`Uploading ${Math.round(done*100/total)}% · ${bytes(total)}`));
         check(await supabase.rpc('attach_source_upload', { p_source: src.id, p_path: path, p_checksum: checksum, p_size: blob.size, p_mime: blob.type || null }));
         setStep('Queuing transcription');
         check(await supabase.rpc('enqueue_job', { p_org: org!.id, p_kind: 'transcribe', p_payload: { source_id: src.id }, p_idempotency_key: `transcribe:${src.id}` }));
@@ -153,16 +157,17 @@ function AddSource({ onDone }: { onDone: () => void }) {
         </Field>
       </div>
       <Field label="Brand">
-        <select className="field-input" value={form.brand_id} onChange={(e) => setForm({ ...form, brand_id: e.target.value, show_id: '' })}>
+        <select className="field-input" value={form.brand_id} onChange={(e) => setForm({ ...form, brand_id: e.target.value, show_id: '', episode_id: '' })}>
           {workBrands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
       </Field>
       <Field label="Show" help="Leave blank for brand-level material.">
-        <select className="field-input" value={form.show_id} onChange={(e) => set('show_id', e.target.value)}>
+        <select className="field-input" value={form.show_id} onChange={(e) => setForm({...form,show_id:e.target.value,episode_id:''})}>
           <option value="">No specific show</option>
           {brandShows.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       </Field>
+      {form.show_id && <Field label="Episode (optional)" help="Attach the material to a previously planned episode."><select className="field-input" value={form.episode_id} onChange={e=>set('episode_id',e.target.value)}><option value="">Not linked to an episode</option>{episodes.data?.map(ep=><option key={ep.id} value={ep.id}>{ep.title} · {ep.air_date||'Unscheduled'}</option>)}</select><ErrorNote error={episodes.error}/></Field>}
       <Field label="Originating programme" help="As it should be attributed."><input className="field-input" value={form.programme_name} onChange={(e) => set('programme_name', e.target.value)} /></Field>
       <Field label="Language" help={form.language === 'tw' ? 'Twi is a supervised beta: every passage is flagged for a qualified reviewer.' : undefined}>
         <select className="field-input" value={form.language} onChange={(e) => set('language', e.target.value)}>
@@ -209,13 +214,14 @@ function AddSource({ onDone }: { onDone: () => void }) {
         )}
       </div>
       <div className="md:col-span-2 flex flex-wrap items-center gap-3">
-        <button className="btn btn-primary" disabled={submit.isPending || (!form.title.trim() && !link?.info.titleOptional) || !form.brand_id}>
+        <button className="btn btn-primary" disabled={submit.isPending || !!pendingSource || (!form.title.trim() && !link?.info.titleOptional) || !form.brand_id}>
           {fetchedByModule && link ? link.info.submitLabel : 'Add and process'}
         </button>
         {step && <span className="text-sm text-ink-soft" aria-live="polite">{step}…</span>}
       </div>
       <div className="md:col-span-2">
         <ErrorNote error={submit.error} />
+        {submit.error&&pendingSource&&<Link to="/sources/$sourceId" params={{sourceId:pendingSource}} className="underline font-semibold text-sm">Open the existing source to resume (choose the same file)</Link>}
         {duplicate && (
           <p className="text-sm mt-2">Existing source: <Link className="underline font-semibold" to="/sources/$sourceId" params={{ sourceId: duplicate.id }}>{duplicate.title}</Link></p>
         )}

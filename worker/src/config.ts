@@ -13,6 +13,9 @@ export interface Config {
   supabaseUrl: string;
   supabaseServiceKey: string;
   anthropicKey: string;
+  llmProvider?: 'anthropic'|'ollama';
+  ollamaUrl?: string;
+  ollamaNumCtx?: number;
   anthropicWorkspaceId?: string;
   transcribeProvider: TranscribeProvider;
   openaiKey?: string;
@@ -84,11 +87,17 @@ export function loadConfig(): Config {
   if (!['openai', 'deepgram', 'local'].includes(transcribeProvider)) {
     throw new Error(`TRANSCRIBE_PROVIDER must be openai, deepgram or local, got ${transcribeProvider}`);
   }
+  const llmProvider=process.env.LLM_PROVIDER??'anthropic';
+  if(llmProvider!=='anthropic'&&llmProvider!=='ollama')throw new Error('LLM_PROVIDER must be anthropic or ollama');
+  if(llmProvider==='ollama'&&(!process.env.OLLAMA_ANALYSIS_MODEL||!process.env.OLLAMA_BRIEF_MODEL))throw new Error('Set both OLLAMA_ANALYSIS_MODEL and OLLAMA_BRIEF_MODEL to installed local model names');
   const cfg: Config = {
     supabaseUrl: req('SUPABASE_URL'),
     supabaseServiceKey: req('SUPABASE_SERVICE_ROLE_KEY'),
     // Optional so transcription, clips and web research run without it; AI jobs refuse clearly when it is missing.
     anthropicKey: process.env.ANTHROPIC_API_KEY ?? '',
+    llmProvider,
+    ollamaUrl:process.env.OLLAMA_URL??'http://127.0.0.1:11434',
+    ollamaNumCtx:Number(process.env.OLLAMA_NUM_CTX??32768),
     anthropicWorkspaceId: process.env.ANTHROPIC_WORKSPACE_ID || undefined,
     transcribeProvider,
     openaiKey: process.env.OPENAI_API_KEY,
@@ -99,8 +108,8 @@ export function loadConfig(): Config {
     whisperModelDir: process.env.WHISPER_MODEL_DIR || undefined,
     whisperPython: process.env.WHISPER_PYTHON ?? 'python3',
     search: searchSettings(),
-    analysisModel: process.env.ANALYSIS_MODEL ?? 'claude-haiku-5-5',
-    briefModel: process.env.BRIEF_MODEL ?? 'claude-sonnet-5-5',
+    analysisModel: llmProvider==='ollama'?process.env.OLLAMA_ANALYSIS_MODEL!:process.env.ANALYSIS_MODEL ?? 'claude-haiku-5-5',
+    briefModel: llmProvider==='ollama'?process.env.OLLAMA_BRIEF_MODEL!:process.env.BRIEF_MODEL ?? 'claude-sonnet-5-5',
     workerId: process.env.WORKER_ID ?? `${hostname()}-${process.pid}`,
     pollMs: Number(process.env.POLL_MS ?? 3000),
     maxUploadMb: Number(process.env.MAX_UPLOAD_MB ?? 2048),

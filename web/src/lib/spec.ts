@@ -60,7 +60,7 @@ export interface Metric {
   rejection_reason: string | null; created_at: string;
 }
 export interface ApprovedMetric {
-  metric_id: string; episode_id: string; metric_type: string; platform: string | null; unit: string; currency: string | null;
+  metric_id: string; episode_id: string; metric_type: string; definition: string|null; platform: string | null; unit: string; currency: string | null;
   person_id: string; attributed_value: number; total_value: number; attribution_rule: string; evidence_url: string | null; approved_at: string;
 }
 export interface Notification { id: string; kind: string; title: string; body: string | null; link: string | null; read_at: string | null; created_at: string }

@@ -279,9 +279,9 @@ export function ExternalPanel({ brief, canWork, canEditorial }: { brief: Brief; 
 // ---------------------------------------------------------------------------
 // Credits, owner approval and export (US-050, US-031, US-032)
 // ---------------------------------------------------------------------------
-export function CreditsExportPanel({ brief, canWork, canEditorial, canOwner, onChanged, exportCopy }: {
+export function CreditsExportPanel({ brief, canWork, canEditorial, canOwner, dirty, onChanged, exportCopy }: {
   brief: Brief & { owner_approved_at?: string | null; exported_at?: string | null };
-  canWork: boolean; canEditorial: boolean; canOwner: boolean; onChanged: () => void;
+  canWork: boolean; canEditorial: boolean; canOwner: boolean; dirty: boolean; onChanged: () => void;
   exportCopy: (pkg: Record<string, unknown>) => void;
 }) {
   const { org } = useOrg();
@@ -307,7 +307,7 @@ export function CreditsExportPanel({ brief, canWork, canEditorial, canOwner, onC
     onSuccess: () => { onChanged(); void credits.refetch(); },
   });
   const exportPkg = useMutation({
-    mutationFn: async () => check(await supabase.rpc('export_brief_package', { p_brief: brief.id })) as Record<string, unknown>,
+    mutationFn: async () => check(await supabase.rpc('export_brief_assets', { p_brief: brief.id, p_expected_version: brief.current_version_id })) as Record<string, unknown>,
     onSuccess: (pkg) => { exportCopy(pkg); onChanged(); void credits.refetch(); },
   });
   const approvedish = ['approved', 'scheduled', 'produced', 'closed'].includes(brief.status);
@@ -351,7 +351,7 @@ export function CreditsExportPanel({ brief, canWork, canEditorial, canOwner, onC
           {canOwner && needsOwner.data && approvedish && !brief.owner_approved_at && (
             <button className="btn btn-approve" onClick={() => ownerApprove.mutate()}>Give owner approval</button>
           )}
-          {canWork && <button className="btn btn-primary" disabled={!approvedish || exportPkg.isPending} onClick={() => exportPkg.mutate()}>
+          {canWork && <button className="btn btn-primary" disabled={dirty || !approvedish || exportPkg.isPending} onClick={() => exportPkg.mutate()}>
             <Download size={14} aria-hidden /> Export approved package</button>}
         </div>
         <ErrorNote error={ownerApprove.error ?? exportPkg.error} />

@@ -164,7 +164,7 @@ export async function runIntelligence(deps: IntelDeps, src: SourceRow, segments:
 
   // Possible tensions with earlier statements: a model proposal, stored only as an editor flag (G4).
   let tensions = 0;
-  if (deps.cfg.anthropicKey) {
+  if (deps.cfg.anthropicKey || deps.cfg.llmProvider==='ollama') {
     for (const pid of people) {
       const prior = (priorByPerson.get(pid) ?? []).slice(0, 25);
       const mine = segments.filter((s) => personAt.get(s.idx) === pid);

@@ -25,5 +25,5 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
 done
 echo "test: security_and_workflow.sql"
 echo "test: handoff_spec.sql (same session: shares the pg_temp helpers and fixtures)"
-"${PSQL[@]}" -f "$HERE/security_and_workflow.sql" -f "$HERE/handoff_spec.sql" orbit_test
+"${PSQL[@]}" -f "$HERE/security_and_workflow.sql" -f "$HERE/handoff_spec.sql" -f "$HERE/episode_planning.sql" -f "$HERE/approved_assets.sql" -f "$HERE/semantic_recall.sql" -f "$HERE/plan_followups.sql" -f "$HERE/scorecard_dimensions.sql" orbit_test
 echo "ALL DATABASE TESTS PASSED"
